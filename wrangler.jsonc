@@ -1,10 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "hello-assassin",
-  "main": "src/index.js",
-  "compatibility_date": "2026-12-18",
+  "name": "my-resume",
+  "compatibility_date": "2026-12-21",
   "assets": {
-    "directory": "./public",
-    "binding": "ASSETS"
+    "directory": "./public"
   }
 }

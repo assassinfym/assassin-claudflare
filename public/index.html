@@ -1,274 +1,557 @@
-<!doctype html>
-<html lang="zh-CN">
+<!DOCTYPE html>
+<!--[if IE 8 ]>
+<html class="no-js oldie ie8" lang="en"> <![endif]-->
+<!--[if IE 9 ]>
+<html class="no-js oldie ie9" lang="en"> <![endif]-->
+<!--[if (gte IE 9)|!(IE)]><!-->
+<html class="no-js" lang="en"> <!--<![endif]-->
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>Hello, Assassin — Cloudflare Workers</title>
-<style>
-  :root {
-    --bg: #0f0f23;
-    --fg: #e2e8f0;
-    --muted: #94a3b8;
-    --primary: #7c3aed;
-    --secondary: #a78bfa;
-    --accent: #f43f5e;
-    --card: #1e1c35;
-    --border: #4c1d95;
-    --mx: 0px;
-    --my: 0px;
-  }
-  * { box-sizing: border-box; }
-  html, body { min-height: 100%; margin: 0; }
-  body {
-    background: var(--bg);
-    color: var(--fg);
-    font-family: "Orbitron", "Arial Black", system-ui, sans-serif;
-    overflow-x: hidden;
-    display: grid;
-    place-items: center;
-    padding: 64px 24px 96px;
-  }
-  .grid, .particles, .orb, .scanlines, .vignette {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-  }
-  .grid {
-    background-image:
-      linear-gradient(to right, rgba(124,58,237,.22) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(124,58,237,.22) 1px, transparent 1px);
-    background-size: 64px 64px;
-    transform: perspective(620px) rotateX(64deg) scale(2.4) translateY(18%);
-    transform-origin: center 70%;
-    animation: gridDrift 14s linear infinite;
-    opacity: .75;
-    mask-image: linear-gradient(to bottom, transparent 5%, #000 45%, transparent 95%);
-  }
-  .orb {
-    inset: auto;
-    width: 52vmax;
-    height: 52vmax;
-    border-radius: 50%;
-    filter: blur(90px);
-    opacity: .38;
-    mix-blend-mode: screen;
-    will-change: transform;
-  }
-  .orb-a { background: var(--primary); top: -22vmax; left: -16vmax; animation: floatA 18s ease-in-out infinite alternate; transform: translate3d(var(--mx), var(--my), 0); }
-  .orb-b { background: var(--accent); bottom: -26vmax; right: -18vmax; animation: floatB 21s ease-in-out infinite alternate; transform: translate3d(calc(var(--mx) * -1), calc(var(--my) * -1), 0); }
-  .particles span {
-    position: absolute;
-    bottom: -12px;
-    left: 0;
-    width: var(--size, 2px);
-    height: var(--size, 2px);
-    border-radius: 50%;
-    background: hsl(var(--hue, 270) 100% 72%);
-    box-shadow: 0 0 12px 2px currentColor;
-    color: hsl(var(--hue, 270) 100% 72%);
-    opacity: 0;
-    animation: rise linear infinite;
-  }
-  .scanlines {
-    background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(0,0,0,.28) 3px 4px);
-    opacity: .35;
-    z-index: 4;
-  }
-  .vignette { background: radial-gradient(ellipse at center, transparent 35%, rgba(5,5,16,.85) 100%); z-index: 3; }
-  .stage { position: relative; z-index: 5; width: min(1100px, 100%); text-align: center; }
-  .badge {
-    display: inline-block;
-    border: 1px solid var(--border);
-    background: rgba(30,28,53,.72);
-    color: var(--secondary);
-    font: 700 11px/1.4 "JetBrains Mono", ui-monospace, monospace;
-    letter-spacing: .28em;
-    text-transform: uppercase;
-    padding: 10px 16px;
-    animation: reveal .7s .1s both;
-  }
-  .badge b { color: var(--accent); font-weight: 700; }
-  h1 {
-    position: relative;
-    display: inline-block;
-    margin: 28px 0 12px;
-    font-size: clamp(2.6rem, 9vw, 7.4rem);
-    line-height: .96;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: #fff;
-    text-shadow: 0 0 26px rgba(124,58,237,.85), 0 0 70px rgba(244,63,94,.35);
-    animation: reveal .8s .22s both, hoverFloat 7s 1s ease-in-out infinite;
-  }
-  h1::before, h1::after {
-    content: attr(data-text);
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-  h1::before { color: var(--accent); clip-path: inset(0 0 58% 0); animation: glitchTop 3.4s infinite steps(2, end); }
-  h1::after { color: var(--secondary); clip-path: inset(56% 0 0 0); animation: glitchBottom 2.8s infinite steps(2, end); }
-  .comma { color: var(--accent); text-shadow: 0 0 24px rgba(244,63,94,.9); }
-  .slash {
-    height: 3px;
-    width: min(560px, 82%);
-    margin: 26px auto;
-    background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--secondary) 82%, transparent);
-    box-shadow: 0 0 20px rgba(244,63,94,.6);
-    transform-origin: left;
-    animation: slashIn .9s .5s cubic-bezier(.16,1,.3,1) both, slashPulse 4s 1.5s ease-in-out infinite;
-  }
-  .subtitle {
-    margin: 0;
-    color: var(--muted);
-    font: 500 clamp(.8rem, 2vw, 1rem)/1.8 "JetBrains Mono", ui-monospace, monospace;
-    letter-spacing: .12em;
-    animation: reveal .8s .38s both;
-  }
-  .subtitle em { color: var(--fg); font-style: normal; }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 12px;
-    margin: 40px auto 36px;
-    animation: reveal .8s .55s both;
-  }
-  .chip {
-    border: 1px solid var(--border);
-    background: rgba(30,28,53,.6);
-    padding: 12px 16px;
-    font: 600 10px/1.4 "JetBrains Mono", ui-monospace, monospace;
-    letter-spacing: .2em;
-    text-transform: uppercase;
-    color: var(--muted);
-    transition: border-color .2s, color .2s, background .2s, transform .2s;
-  }
-  .chip:hover { border-color: var(--accent); color: #fff; background: var(--card); transform: translateY(-3px); }
-  .chip i { display: block; width: 6px; height: 6px; margin: 0 auto 8px; background: var(--secondary); box-shadow: 0 0 10px var(--secondary); }
-  .cta {
-    display: inline-block;
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: #000;
-    font: 700 12px/1 "JetBrains Mono", ui-monospace, monospace;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    text-decoration: none;
-    padding: 18px 30px;
-    cursor: pointer;
-    transition: background .2s, color .2s, box-shadow .2s, transform .2s;
-    animation: reveal .8s .68s both;
-  }
-  .cta:hover, .cta:focus-visible { background: transparent; color: #fff; box-shadow: 0 0 30px rgba(244,63,94,.55); transform: translateY(-2px); }
-  :focus-visible { outline: 2px solid var(--secondary); outline-offset: 4px; }
-  .status {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 6;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 24px;
-    border-top: 1px solid rgba(124,58,237,.4);
-    background: rgba(15,15,35,.78);
-    font: 500 10px/1.5 "JetBrains Mono", ui-monospace, monospace;
-    letter-spacing: .14em;
-    color: var(--muted);
-    text-transform: uppercase;
-  }
-  .status .live { color: #4ade80; }
-  @keyframes gridDrift { to { background-position: 0 64px, 64px 0; } }
-  @keyframes floatA { to { transform: translate3d(calc(var(--mx) + 8vmax), calc(var(--my) + 6vmax), 0); } }
-  @keyframes floatB { to { transform: translate3d(calc(var(--mx) * -1 - 6vmax), calc(var(--my) * -1 - 8vmax), 0); } }
-  @keyframes rise {
-    0% { transform: translateY(0); opacity: 0; }
-    12% { opacity: .9; }
-    85% { opacity: .7; }
-    100% { transform: translateY(-105vh); opacity: 0; }
-  }
-  @keyframes glitchTop {
-    0%, 82%, 100% { transform: translate(0, 0); }
-    84% { transform: translate(-7px, -2px); }
-    87% { transform: translate(6px, 1px); }
-    90% { transform: translate(-3px, 2px); }
-  }
-  @keyframes glitchBottom {
-    0%, 78%, 100% { transform: translate(0, 0); }
-    80% { transform: translate(8px, 2px); }
-    83% { transform: translate(-5px, -1px); }
-    86% { transform: translate(3px, -2px); }
-  }
-  @keyframes reveal { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes hoverFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-  @keyframes slashIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  @keyframes slashPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6); } }
-  @media (max-width: 640px) {
-    body { padding: 48px 16px 88px; }
-    .chips { gap: 8px; }
-    .chip { padding: 10px 12px; font-size: 9px; }
-    .status { padding: 10px 16px; font-size: 9px; }
-    .status span:last-child { display: none; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
-    .grid, .particles, .orb { display: none; }
-  }
-</style>
+
+    <!--- basic page needs
+    ================================================== -->
+    <meta charset="utf-8">
+    <title>风云梦</title>
+    <meta name="description" content="">
+    <meta name="author" content="">
+
+    <!-- mobile specific metas
+    ================================================== -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+
+    <!-- CSS
+  ================================================== -->
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/vendor.css">
+
+    <!-- script
+    ================================================== -->
+    <script src="js/modernizr.js"></script>
+    <script src="js/pace.min.js"></script>
+
+    <!-- favicons
+     ================================================== -->
+    <link rel="icon" type="image/png" href="favicon.png">
+
 </head>
-<body>
-  <div class="grid" aria-hidden="true"></div>
-  <div class="orb orb-a" aria-hidden="true"></div>
-  <div class="orb orb-b" aria-hidden="true"></div>
-  <div class="particles" id="particles" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
-  <div class="scanlines" aria-hidden="true"></div>
 
-  <main class="stage">
-    <div class="badge">Cloudflare Workers <b>//</b> Demo 001</div>
-    <h1 data-text="Hello, Assassin">Hello<span class="comma">,</span> Assassin</h1>
-    <div class="slash" aria-hidden="true"></div>
-    <p class="subtitle">TARGET ACQUIRED &nbsp;·&nbsp; <em>DEPLOYMENT COMPLETE</em> &nbsp;·&nbsp; EDGE RUNTIME ONLINE</p>
-    <div class="chips">
-      <div class="chip"><i aria-hidden="true"></i>Global Edge</div>
-      <div class="chip"><i aria-hidden="true"></i>Zero Config</div>
-      <div class="chip"><i aria-hidden="true"></i>Auto Deploy</div>
-      <div class="chip"><i aria-hidden="true"></i>Version 1.0</div>
+<body id="top">
+
+<!-- header
+================================================== -->
+<header>
+    <div class="row">
+
+        <div class="top-bar">
+            <a class="menu-toggle" href="#"><span>菜单</span></a>
+            <div style="display: flex;justify-content: center;align-items: center; min-height: 66px">
+                <a href="index.html"><span style="color: white; line-height: 40px;font-size: 22px">风云梦</span></a>
+            </div>
+            <nav id="main-nav-wrap">
+                <ul class="main-navigation">
+                    <li class="current"><a class="smoothscroll" href="#intro" title="">主页</a></li>
+                    <li><a class="smoothscroll" href="#about" title="">关于</a></li>
+                    <li><a class="smoothscroll" href="#resume" title="">简历</a></li>
+                    <li><a class="smoothscroll" href="#portfolio" title="">作品集</a></li>
+                    <li><a class="smoothscroll" href="#services" title="">服务</a></li>
+                    <li><a class="smoothscroll" href="#contact" title="">联系</a></li>
+                </ul>
+            </nav>
+        </div> <!-- /top-bar -->
+
+    </div> <!-- /row -->
+</header> <!-- /header -->
+
+<!-- intro section
+================================================== -->
+<section id="intro">
+
+    <div class="intro-overlay"></div>
+
+    <div class="intro-content">
+        <div class="row">
+
+            <div class="col-twelve">
+
+                <h5>你好, 世界</h5>
+                <h1>我是风云梦</h1>
+
+                <p class="intro-position">
+                    <span>全栈工程师</span>
+                    <span>解决方案架构师</span>
+                </p>
+
+                <a class="button stroke smoothscroll" href="#about" title="">更多关于我</a>
+
+            </div>
+
+        </div>
+    </div> <!-- /intro-content -->
+
+</section> <!-- /intro -->
+
+
+<!-- about section
+================================================== -->
+<section id="about">
+
+    <div class="row section-intro">
+        <div class="col-twelve">
+
+            <h5>关于</h5>
+            <h1>让我介绍一下我自己</h1>
+
+            <div class="intro-info">
+
+                <img src="images/header.jpg" alt="Profile Picture">
+
+                <p class="lead">当你在凝望深渊的时候，深渊也在凝望你。逆水行舟，不进则退，要永远保持一颗上进心。</p>
+            </div>
+
+        </div>
+    </div> <!-- /section-intro -->
+
+    <div class="row about-content">
+
+        <div class="col-six tab-full">
+
+            <h3>个人资料</h3>
+            <p>一个奋斗了十几年的IT工程师，做过前端研发、后端研发、中台架构、LLM研究，带过项目、带过团队。目前正在着力于大模型应用的研究，如何基于大模型
+                + Agent，实现在垂直领域的应用。</p>
+
+            <ul class="info-list">
+                <li>
+                    <strong>全名:</strong>
+                    <span>风云梦</span>
+                </li>
+                <li>
+                    <strong>生日:</strong>
+                    <span>1988-08</span>
+                </li>
+                <li>
+                    <strong>工作:</strong>
+                    <span>全栈工程师、解决方案架构师</span>
+                </li>
+                <li>
+                    <strong>网站:</strong>
+                    <span>www.assassinfym.xyz</span>
+                </li>
+                <li>
+                    <strong>邮箱地址:</strong>
+                    <span>nimingqi@hotmail.com</span>
+                </li>
+
+            </ul> <!-- /info-list -->
+
+        </div>
+
+        <div class="col-six tab-full">
+
+            <h3>技能</h3>
+            <p>前后端都会，一门深度，多门广度</p>
+            <ul class="skill-bars">
+                <li>
+                    <div class="progress percent90"><span>90%</span></div>
+                    <strong>JAVA</strong>
+                </li>
+                <li>
+                    <div class="progress percent90"><span>90%</span></div>
+                    <strong>C#</strong>
+                </li>
+                <li>
+                    <div class="progress percent80"><span>80%</span></div>
+                    <strong>VUE</strong>
+                </li>
+                <li>
+                    <div class="progress percent75"><span>75%</span></div>
+                    <strong>JavaScript</strong>
+                </li>
+                <li>
+                    <div class="progress percent70"><span>70%</span></div>
+                    <strong>Html/CSS</strong>
+                </li>
+                <li>
+                    <div class="progress percent95"><span>95%</span></div>
+                    <strong>VisualBasic</strong>
+                </li>
+                <li>
+                    <div class="progress percent50"><span>50%</span></div>
+                    <strong>Python</strong>
+                </li>
+            </ul> <!-- /skill-bars -->
+
+        </div>
+
     </div>
-    <a class="cta" href="/api/hello">Inspect payload →</a>
-  </main>
 
-  <div class="status">
-    <span><span class="live">●</span> System online</span>
-    <span>Worker: hello-assassin</span>
-    <span>Build 2026.12.18</span>
-  </div>
+    <!--<div class="row button-section">
+        <div class="col-twelve">
+            <a href="#contact" title="Hire Me" class="button stroke smoothscroll">雇佣我</a>
+        </div>
+    </div>-->
 
-  <script>
-    (function () {
-      var root = document.documentElement;
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce) return;
-      var host = document.getElementById('particles');
-      var frag = document.createDocumentFragment();
-      for (var i = 0; i < 46; i++) {
-        var dot = document.createElement('span');
-        dot.style.left = (Math.random() * 100).toFixed(2) + '%';
-        dot.style.animationDelay = (-Math.random() * 12).toFixed(2) + 's';
-        dot.style.animationDuration = (7 + Math.random() * 10).toFixed(2) + 's';
-        dot.style.setProperty('--size', (1 + Math.random() * 2.2).toFixed(1) + 'px');
-        dot.style.setProperty('--hue', (250 + Math.random() * 100).toFixed(0));
-        frag.appendChild(dot);
-      }
-      host.appendChild(frag);
-      window.addEventListener('pointermove', function (e) {
-        var x = e.clientX / window.innerWidth - 0.5;
-        var y = e.clientY / window.innerHeight - 0.5;
-        root.style.setProperty('--mx', (x * 26).toFixed(1) + 'px');
-        root.style.setProperty('--my', (y * 18).toFixed(1) + 'px');
-      }, { passive: true });
-    })();
-  </script>
+</section> <!-- /process-->
+
+
+<!-- resume Section
+================================================== -->
+<section id="resume" class="grey-section">
+
+    <div class="row section-intro">
+        <div class="col-twelve">
+
+            <h5>简历</h5>
+
+            <p class="lead">我生于平凡，而不甘于平凡.</p>
+
+        </div>
+    </div> <!-- /section-intro-->
+
+    <div class="row resume-timeline">
+
+        <div class="col-twelve resume-header">
+
+            <h2>工作经历</h2>
+
+        </div> <!-- /resume-header -->
+
+        <div class="col-twelve">
+
+            <div class="timeline-wrap">
+
+                <div class="timeline-block">
+
+                    <div class="timeline-ico">
+                        <i class="fa fa-graduation-cap"></i>
+                    </div>
+
+                    <div class="timeline-header">
+                        <h3>解决方案架构师</h3>
+                        <p>2019.07 - 至今</p>
+                    </div>
+
+                    <div class="timeline-content">
+                        <h4>低代码平台</h4>
+                        <p>设计和实施解决方案架构：您需要根据客户的业务需求和技术环境，设计出合理的解决方案架构，包括软件、硬件、网络、安全等方面，并指导团队成员进行开发和实施，确保解决方案的质量和效率。
+                            评估和优化解决方案架构：您需要定期评估和优化解决方案架构，分析架构的优缺点，解决架构中的问题和风险，提升架构的性能和可扩展性，满足客户的变化需求和预期目标。
+                            沟通和协调解决方案架构：您需要与客户、项目经理、产品经理、开发人员、测试人员等各方沟通和协调，确保解决方案架构的一致性和可行性，及时反馈和解决架构相关的问题和需求，促进项目的顺利进行。
+                            招聘和培训项目组成员，管理团队日常工作和协作，建立良好的团队文化和沟通机制。
+                            明确团队目标和责任：您需要明确团队的目标和责任，使每个人都知道自己的工作职责和目标，并以此为基础进行协作。
+                            确定团队组织结构：您需要确定团队的组织结构，包括人员配置、职责和角色等方面。</p>
+                    </div>
+
+                </div> <!-- /timeline-block -->
+
+                <div class="timeline-block">
+
+                    <div class="timeline-ico">
+                        <i class="fa fa-graduation-cap"></i>
+                    </div>
+
+                    <div class="timeline-header">
+                        <h3>业务产品技术负责人</h3>
+                        <p>2011.07 - 2019.07</p>
+                    </div>
+
+                    <div class="timeline-content">
+                        <h4>业务产品</h4>
+                        <p>负责制定和实施工程项目的技术发展战略、规划和方案，保证工程项目的技术水平和质量水平符合国家和行业的标准和要求。
+                            负责组织和管理工程项目的技术团队，包括招聘、培训、考核、激励等，提升技术团队的工作能力和效率，建立良好的团队文化和沟通机制。
+                            负责组织和参与工程项目的技术研究、创新和改进，引进和推广新技术、新材料、新工艺，解决工程项目中的技术难题和风险，提高工程项目的技术竞争力和效益。
+                            负责与工程项目的相关方，如甲方、监理、设计、施工、供应商等进行技术沟通和协调，处理技术问题和技术变更，确保工程项目的技术一致性和可行性。
+                            负责组织和监督工程项目的技术文件和技术资料的编制、审核、签证、备案等工作，包括施工组织设计、施工方案、技术交底、质量检查、竣工验收、竣工图纸等。
+                            负责组织和参与工程项目的技术评估和技术审计，对工程项目的技术成果和技术质量进行评价和分析，提出技术改进和优化建议。
+                            负责组织和参与工程项目的技术合作和技术交流，与外部机构和专家保持联系和合作，学习和借鉴先进的技术经验和技术方法。</p>
+                    </div>
+
+                </div> <!-- /timeline-block -->
+
+            </div> <!-- /timeline-wrap -->
+
+        </div> <!-- /col-twelve -->
+
+    </div> <!-- /resume-timeline -->
+
+    <div class="row resume-timeline">
+
+        <div class="col-twelve resume-header">
+
+            <h2>教育</h2>
+
+        </div> <!-- /resume-header -->
+
+        <div class="col-twelve">
+
+            <div class="timeline-wrap">
+
+                <div class="timeline-block">
+
+                    <div class="timeline-ico">
+                        <i class="fa fa-briefcase"></i>
+                    </div>
+
+                    <div class="timeline-header">
+                        <h3>学士</h3>
+                        <p>2006.09 - 2010.07</p>
+                    </div>
+
+                    <div class="timeline-content">
+                        <h4>浙江工业大学</h4>
+                        <p>自动化专业学士学位</p>
+                    </div>
+                </div> <!-- /timeline-block -->
+            </div> <!-- /timeline-wrap -->
+
+        </div> <!-- /col-twelve -->
+
+    </div> <!-- /resume-timeline -->
+
+</section> <!-- /features -->
+
+
+<!-- Portfolio Section
+================================================== -->
+<section id="portfolio">
+
+    <div class="row section-intro">
+        <div class="col-twelve">
+
+            <h5>作品集</h5>
+            <h1>一些作品成果展示</h1>
+
+        </div>
+    </div> <!-- /section-intro-->
+
+    <div class="row portfolio-content">
+
+        <div class="col-twelve">
+
+            <!-- portfolio-wrapper -->
+            <div id="folio-wrapper" class="block-mob-full stack">
+
+                <div class="bgrid folio-item">
+                    <div class="item-wrap">
+                        <img src="images/portfolio/image1.png" alt="Liberty">
+                        <a href="#modal-01" class="overlay">
+                            <div class="folio-item-table">
+                                <div class="folio-item-cell">
+                                    <h3 class="folio-title">首页</h3>
+                                    <span class="folio-types">
+		     					       	  成果展示
+		     					       </span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div> <!-- /folio-item -->
+
+                <div class="bgrid folio-item">
+                    <div class="item-wrap">
+                        <img src="images/portfolio/image2.png" alt="Shutterbug">
+                        <a href="#modal-02" class="overlay">
+                            <div class="folio-item-table">
+                                <div class="folio-item-cell">
+                                    <h3 class="folio-title">组件库</h3>
+                                    <span class="folio-types">
+		     					       	  成果展示
+		     					      </span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div> <!-- /folio-item -->
+
+                <div class="bgrid folio-item">
+                    <div class="item-wrap">
+                        <img src="images/portfolio/image3.png" alt="Clouds">
+                        <a href="#modal-03" class="overlay">
+                            <div class="folio-item-table">
+                                <div class="folio-item-cell">
+                                    <h3 class="folio-title">帮助中心</h3>
+                                    <span class="folio-types">
+		     					       	  成果展示
+		     					      </span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div> <!-- /folio-item -->
+
+                <div class="bgrid folio-item">
+                    <div class="item-wrap">
+                        <img src="images/portfolio/image4.png" alt="Beetle">
+                        <a href="#modal-04" class="overlay">
+                            <div class="folio-item-table">
+                                <div class="folio-item-cell">
+                                    <h3 class="folio-title">建模中心</h3>
+                                    <span class="folio-types">
+		     					       	  成果展示
+		     					      </span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div> <!-- /folio-item -->
+
+                <div class="bgrid folio-item">
+                    <div class="item-wrap">
+                        <img src="images/portfolio/image5.png" alt="Lighthouse">
+                        <a href="#modal-05" class="overlay">
+                            <div class="folio-item-table">
+                                <div class="folio-item-cell">
+                                    <h3 class="folio-title">表单中心</h3>
+                                    <span class="folio-types">
+		     					       	 成果展示
+		     					      </span>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div> <!-- /folio-item -->
+
+            </div> <!-- /portfolio-wrapper -->
+
+        </div>  <!-- /twelve -->
+
+    </div> <!-- /portfolio-content -->
+
+</section> <!-- /portfolio -->
+
+
+<!-- services Section
+================================================== -->
+<section id="services">
+
+    <div class="overlay"></div>
+
+    <div class="row section-intro">
+        <div class="col-twelve">
+
+            <h5>服务</h5>
+            <h1>我能为你做什么?</h1>
+
+            <p class="lead">全栈代码开发，解决方案架构设计，团队管理，新技术研究</p>
+
+        </div>
+    </div> <!-- /section-intro -->
+
+    <div class="row services-content">
+
+        <div id="owl-slider" class="owl-carousel services-list">
+
+            <div class="service">
+
+                <span class="icon"><i class="icon-earth"></i></span>
+
+                <div class="service-content">
+
+                    <h3>前端开发</h3>
+
+                    <p class="desc">负责网站和应用的用户界面和用户体验的设计和实现，使用HTML，CSS，JavaScript等语言和框架，与后端开发协调接口，优化前端性能和兼容性，提高用户满意度和留存率
+                    </p>
+
+                </div>
+
+            </div> <!-- /service -->
+
+            <div class="service">
+
+                <span class="icon"><i class="icon-window"></i></span>
+
+                <div class="service-content">
+
+                    <h3>后端开发</h3>
+
+                    <p class="desc">
+                        负责网站和应用的服务器端，数据库，中间件等的开发和维护，使用PHP，Ruby，Python，Java，.Net等语言和框架，实现业务逻辑，数据处理，安全验证等功能，支持前端开发，保证网站和应用的稳定性和可扩展性
+                    </p>
+
+                </div>
+
+            </div> <!-- /service -->
+
+            <div class="service">
+
+                <span class="icon"><i class="icon-paint-brush"></i></span>
+
+                <div class="service-content">
+
+                    <h3>架构师</h3>
+
+                    <p class="desc">
+                        负责网站和应用的整体技术架构的设计和实施，从需求分析，技术选型，架构风格，模块划分，接口定义，性能优化，风险控制等方面，指导和协调前端开发和后端开发，确保网站和应用的质量和效率
+                    </p>
+
+                </div>
+
+            </div> <!-- /service -->
+
+            <div class="service">
+
+                <span class="icon"><i class="icon-toggles"></i></span>
+
+                <div class="service-content">
+
+                    <h3>团队管理</h3>
+
+                    <p class="desc">负责网站和应用的项目管理，包括制定和执行项目计划，分配和监督任务，沟通和协调各方资源，解决问题和冲突，评估和改进项目流程，培训和激励团队成员，提升团队能力和协作
+                    </p>
+
+                </div>
+
+            </div> <!-- /service -->
+
+            <div class="service">
+
+                <span class="icon"><i class="icon-image"></i></span>
+
+                <div class="service-content">
+
+                    <h3>新技术研究</h3>
+
+                    <p class="desc">负责网站和应用的技术创新和改进，关注和掌握前沿的技术趋势，研究和引入新的技术，工具，框架，方法等，解决技术难题和挑战，提升网站和应用的技术竞争力和效益
+                    </p>
+
+                </div>
+
+            </div> <!-- /service -->
+
+        </div> <!-- /services-list -->
+
+    </div> <!-- /services-content -->
+
+</section> <!-- /services -->
+<!-- contact  
+                 
+
+================================================== -->
+
+<footer>
+    <div class="row">
+        <div class="tab-full">
+            <div class="copyright">
+                <p class="copy_right text-center">
+                    <a class="beian" href="https://beian.miit.gov.cn/" target="_blank">备案号：浙ICP备17054959号-1</a>
+                    <a href="http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=33010502004751" target="_blank" style="margin-left: 50px">
+                        <img src="images/gongan.png" width="20px" height="20px">
+                        浙公网安备 33010502004751号</a>
+                </p>
+
+            </div>
+        </div>
+    </div> <!-- /row -->
+</footer>
+
+<div id="preloader">
+    <div id="loader"></div>
+</div>
+
+<!-- Java Script
+================================================== -->
+<script src="js/jquery-2.1.3.min.js"></script>
+<script src="js/plugins.js"></script>
+<script src="js/main.js"></script>
+
 </body>
+
 </html>

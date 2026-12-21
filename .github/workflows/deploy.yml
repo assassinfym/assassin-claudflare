@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hello-assassin-deploy
+  group: my-resume-deploy
   cancel-in-progress: false
 
 jobs:
